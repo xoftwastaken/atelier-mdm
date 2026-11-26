@@ -1,0 +1,28 @@
+{% extends "mfa/totp/base.html" %}
+{% load i18n %}
+{% load allauth %}
+{% block head_title %}
+    {% trans "Отключение приложения-аутентификатора" %}
+{% endblock head_title %}
+{% block content %}
+    {% element h1 %}
+        {% trans "Отключение приложения-аутентификатора" %}
+    {% endelement %}
+    {% element p %}
+        {% blocktranslate %}Вы отключаете второй фактор. Вход будет защищён только паролем. Если вы теряете доступ к приложению, используйте коды восстановления, а не отключение защиты.{% endblocktranslate %}
+    {% endelement %}
+    {% url 'mfa_deactivate_totp' as action_url %}
+    {% element form form=form method="post" action=action_url no_visible_fields=True %}
+        {% slot body %}
+            {% csrf_token %}
+            {% element fields form=form %}
+                {{ form.as_p }}
+            {% endelement %}
+        {% endslot %}
+        {% slot actions %}
+            {% element button tags="danger,delete" type="submit" %}
+                {% trans "Отключить" %}
+            {% endelement %}
+        {% endslot %}
+    {% endelement %}
+{% endblock content %}

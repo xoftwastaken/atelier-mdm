@@ -1,0 +1,26 @@
+# Local demo only. SMTP is reachable inside the project network.
+x-demo-mail: &demo-mail
+  EMAIL_BACKEND: django.core.mail.backends.smtp.EmailBackend
+  EMAIL_HOST: mailpit
+  EMAIL_PORT: "1025"
+  EMAIL_USE_TLS: "0"
+  EMAIL_HOST_USER: ""
+  EMAIL_HOST_PASSWORD: ""
+  DEMO_MAILBOX_URL: http://localhost:${ATELIER_MAIL_PORT:-8025}
+services:
+  mailpit:
+    image: axllent/mailpit:v1.34.0
+    environment:
+      MP_ALLOWED_HOSTS: localhost,127.0.0.1
+      MP_MAX_MESSAGES: "200"
+    ports:
+      - '127.0.0.1:${ATELIER_MAIL_PORT:-8025}:8025'
+    networks: [internal]
+    restart: unless-stopped
+  backend:
+    environment: *demo-mail
+    depends_on:
+      mailpit:
+        condition: service_started
+  worker:
+    environment: *demo-mail

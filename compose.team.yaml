@@ -1,0 +1,13 @@
+services:
+  backend:
+    image: ${ATELIER_TEAM_PROJECT:?Use infra/team_local.py}-backend:local
+  migrate:
+    image: ${ATELIER_TEAM_PROJECT:?Use infra/team_local.py}-backend:local
+  worker:
+    image: ${ATELIER_TEAM_PROJECT:?Use infra/team_local.py}-backend:local
+  beat:
+    image: ${ATELIER_TEAM_PROJECT:?Use infra/team_local.py}-backend:local
+  frontend:
+    image: ${ATELIER_TEAM_PROJECT:?Use infra/team_local.py}-frontend:local
+  gateway:
+    ports: !override ['127.0.0.1:${ATELIER_TEAM_PORT:-8082}:80']

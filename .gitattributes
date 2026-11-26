@@ -1,0 +1,7 @@
+/MANIFEST.sha256 export-ignore
+/SHA256SUMS.txt export-ignore
+/STORAGE-FIX-SHA256SUMS.txt export-ignore
+/docs/reviews export-ignore
+/docs/reviews/** export-ignore
+/docs/superpowers export-ignore
+/docs/superpowers/** export-ignore

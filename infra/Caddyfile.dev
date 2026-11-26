@@ -1,0 +1,8 @@
+:80 {
+  request_body {
+    max_size 60MB
+  }
+  @backend path /api/* /accounts/* /health/*
+  reverse_proxy @backend backend:8000
+  reverse_proxy frontend:3000
+}

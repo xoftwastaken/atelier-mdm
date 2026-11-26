@@ -1,0 +1,39 @@
+{% extends "mfa/totp/base.html" %}
+{% load allauth i18n %}
+{% block head_title %}
+    {% trans "Подключение приложения-аутентификатора" %}
+{% endblock head_title %}
+{% block content %}
+    {% element h1 %}
+        {% trans "Подключение приложения-аутентификатора" %}
+    {% endelement %}
+    {% element p %}
+        {% blocktranslate %}Отсканируйте QR-код приложением (Google Authenticator, Яндекс.Ключ, 1Password и совместимые) и введите текущий код из приложения ниже.{% endblocktranslate %}
+    {% endelement %}
+    {% url 'mfa_activate_totp' as action_url %}
+    {% element form form=form method="post" action=action_url %}
+        {% slot body %}
+            {% element img src=totp_svg_data_uri alt=form.secret tags="mfa,totp,qr" %}
+            {% endelement %}
+            {% csrf_token %}
+            {% element field id="authenticator_secret" type="text" value=form.secret disabled=True %}
+                {% slot label %}
+                    {% translate "Ключ для ручного ввода (если сканировать неудобно)" %}
+                {% endslot %}
+                {% slot help_text %}
+                    {% translate "Сохраните этот ключ в менеджере паролей: без телефона и кодов восстановления вход в аккаунт будет невозможен." %}
+                {% endslot %}
+            {% endelement %}
+            {% element fields form=form %}
+            {% endelement %}
+            <p class="mfa-hint">
+                Код в приложении меняется каждые 30 секунд. После подключения обязательно сгенерируйте коды восстановления — они единственный способ входа при потере телефона.
+            </p>
+        {% endslot %}
+        {% slot actions %}
+            {% element button type="submit" %}
+                {% trans "Подключить" %}
+            {% endelement %}
+        {% endslot %}
+    {% endelement %}
+{% endblock content %}

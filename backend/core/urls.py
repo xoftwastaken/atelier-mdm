@@ -1,0 +1,77 @@
+from django.urls import path, include
+from rest_framework.routers import SimpleRouter
+from . import views as v
+from . import platform_views as pv
+from . import governance as gv
+from . import notification_views as nv
+from . import message_views as mv
+
+router = SimpleRouter()
+for name, view in [
+    ("collections", v.CollectionView),
+    ("capsules", v.CapsuleView),
+    ("looks", v.LookView),
+    ("look-items", v.LookItemView),
+    ("taxons", v.TaxonView),
+    ("fields", v.FieldView),
+    ("roles", v.RoleView),
+    ("assignments", v.AssignmentView),
+    ("items", v.ItemView),
+    ("instances", v.InstanceView),
+]:
+    router.register(name, view, basename=name)
+urlpatterns = [
+    path("messages/", mv.inbox),
+    path("messages/<uuid:pk>/", mv.conversation),
+    path("messages/<uuid:pk>/read/", mv.mark_read),
+    path("orgs/<uuid:org_id>/messages/", mv.inbox),
+    path("orgs/<uuid:org_id>/messages/<uuid:pk>/", mv.conversation),
+    path("orgs/<uuid:org_id>/messages/<uuid:pk>/read/", mv.mark_read),
+    path("orgs/<uuid:org_id>/messages/<uuid:pk>/status/", mv.set_conversation_status),
+    path("orgs/<uuid:org_id>/workbench/", gv.workbench),
+    path("orgs/<uuid:org_id>/items/<uuid:pk>/readiness/", gv.readiness),
+    path("profile/", pv.profile),
+    path("profile/avatar/", pv.profile_avatar),
+    path("avatars/<int:user_id>/", pv.avatar_public),
+    path("public/catalog/<uuid:pk>/report/", pv.publication_report),
+    path("platform/overview/", pv.overview),
+    path("platform/publications/", pv.publications),
+    path("platform/comments/", pv.comments),
+    path("platform/<str:kind>/<uuid:pk>/action/", pv.content_action),
+    path("platform/users/", pv.users),
+    path("platform/users/<int:pk>/action/", pv.user_action),
+    path("platform/events/", pv.events),
+    path("platform/files/<uuid:pk>/", pv.preview),
+    path("orgs/<uuid:org_id>/items/<uuid:pk>/sources/", v.source_links),
+    path("orgs/<uuid:org_id>/assignments-list/", v.assignments_list),
+    path("orgs/<uuid:org_id>/usage/", v.usage_counts),
+    path("orgs/<uuid:org_id>/reports/", v.reports),
+    path("orgs/<uuid:org_id>/requests/", v.item_requests),
+    path("orgs/<uuid:org_id>/requests/options/", v.request_options),
+    path("orgs/<uuid:org_id>/requests/<uuid:pk>/decide/", v.item_request_decide),
+    path("orgs/<uuid:org_id>/instances/<uuid:pk>/label/", v.instance_label),
+    path("orgs/<uuid:org_id>/reservations/<uuid:pk>/cancel/", v.cancel_reservation),
+    path("session/", v.session),
+    path("applications/", v.applications),
+    path("applications/<uuid:pk>/review/", v.review_application),
+    path("invitations/accept/", v.accept_invite),
+    path("notifications/", nv.notifications),
+    path("orgs/<uuid:org_id>/", include(router.urls)),
+    path("orgs/<uuid:org_id>/members/", v.members),
+    path("orgs/<uuid:org_id>/invite/", v.invite),
+    path("orgs/<uuid:org_id>/invite/<uuid:pk>/revoke/", v.revoke_invitation),
+    path("orgs/<uuid:org_id>/audit/", v.audit_events),
+    path("orgs/<uuid:org_id>/moderation/", v.moderation),
+    path("orgs/<uuid:org_id>/import/", v.import_csv),
+    path("orgs/<uuid:org_id>/export/", v.export_csv),
+    path("public/catalog/", v.public_catalog),
+    path("public/organizations/<uuid:pk>/", v.public_organization),
+    path("public/authors/<int:pk>/", v.public_author),
+    path("public/catalog/<uuid:pk>/", v.public_catalog),
+    path("public/files/<uuid:pk>/", v.file_content, {"public": True}),
+    path("files/<uuid:pk>/", v.file_content),
+    path("public/catalog/<uuid:pk>/<str:kind>/", v.react),
+    path("public/comments/<uuid:pk>/", v.comments),
+    path("comments/<uuid:pk>/", v.comment_action),
+    path("public/follow/<uuid:pk>/", v.follow),
+]

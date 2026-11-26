@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block head_title %}Atelier · Аккаунт{% endblock %}</title>
+  <link rel="stylesheet" href="/fonts/manrope.css">
+  <link rel="stylesheet" href="/account-ui.css">
+  <style>{% block extra_style %}{% endblock %}</style>
+  {% block extra_head %}{% endblock %}
+  <script src="/auth-fields.js" defer></script>
+</head>
+<body class="{% block account_layout %}{% endblock %}">
+  <header class="account-site-header">
+    <a class="account-brand" href="/" aria-label="Atelier">
+      <span class="account-brand-mark" aria-hidden="true">a</span>
+      <span>atelier.</span>
+    </a>
+    <a class="account-home" href="/">
+      <span aria-hidden="true">←</span> На главную
+    </a>
+  </header>
+  <div class="account-layout">
+    {% block account_visual %}{% endblock %}
+    <main class="account-content" id="main-content">
+      {% if messages %}
+        <ul class="account-messages" role="status">
+          {% for message in messages %}<li>{{ message }}</li>{% endfor %}
+        </ul>
+      {% endif %}
+      {% block body %}{% block content %}{% endblock %}{% endblock %}
+    </main>
+  </div>
+  {% block extra_body %}{% endblock %}
+</body>
+</html>

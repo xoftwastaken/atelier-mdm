@@ -1,0 +1,13 @@
+# Requires Docker Compose 2.24.4+ (!override).
+services:
+  gateway:
+    ports: !override ['80:80','443:443','443:443/udp']
+  backend:
+    read_only: true
+    tmpfs: [/tmp]
+  worker:
+    read_only: true
+    tmpfs: [/tmp]
+  beat:
+    read_only: true
+    tmpfs: [/tmp]

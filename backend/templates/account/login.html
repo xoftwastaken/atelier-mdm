@@ -1,0 +1,11 @@
+{% extends "account/auth_form.html" %}
+{% block auth_title %}Вход{% endblock %}
+{% block heading %}Вход в аккаунт{% endblock %}
+{% block intro %}Введите адрес электронной почты и пароль.{% endblock %}
+{% block submit %}Войти{% endblock %}
+{% block account_switch %}
+  <nav class="account-switch" aria-label="Вход и регистрация">
+    <span aria-current="page">Вход</span>
+    <a href="{{ signup_url }}">Регистрация</a>
+  </nav>
+{% endblock %}

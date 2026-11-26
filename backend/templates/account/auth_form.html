@@ -1,0 +1,34 @@
+{% extends "account/base.html" %}
+{% block account_layout %}account-entry{% endblock %}
+{% block account_visual %}
+  <div class="account-visual" aria-hidden="true"></div>
+{% endblock %}
+{% block head_title %}{% block auth_title %}{% endblock %} · ATELIER{% endblock %}
+{% block content %}
+  {% block account_switch %}{% endblock %}
+  <h1>{% block heading %}{% endblock %}</h1>
+  <p class="auth-intro">{% block intro %}{% endblock %}</p>
+  <form method="post" class="auth-form">
+    {% csrf_token %}
+    {{ redirect_field }}
+    {{ form.non_field_errors }}
+    {% for field in form %}
+      {% if field.is_hidden %}
+        {{ field }}
+      {% else %}
+        <div class="auth-field">
+          {{ field.label_tag }}
+          {{ field }}
+          {{ field.errors }}
+          {% if field.name == "password1" %}
+            <div class="helptext" id="{{ field.auto_id }}_helptext">Минимум 12 символов. Добавьте хотя бы один символ кроме цифр.</div>
+          {% elif field.help_text %}
+            <div class="helptext" id="{{ field.auto_id }}_helptext">{{ field.help_text }}</div>
+          {% endif %}
+        </div>
+      {% endif %}
+    {% endfor %}
+    <button type="submit" class="auth-submit">{% block submit %}{% endblock %}</button>
+  </form>
+  {% block account_footer %}{% endblock %}
+{% endblock %}

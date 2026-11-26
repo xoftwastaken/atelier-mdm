@@ -1,0 +1,150 @@
+name: atelier-mdm
+x-backend: &backend
+  image: atelier-mdm-backend:local
+  build: ./backend
+  environment:
+    DEBUG: ${DEBUG:-}
+    SECRET_KEY: ${SECRET_KEY:-}
+    MFA_ENCRYPTION_KEY: ${MFA_ENCRYPTION_KEY:-}
+    POSTGRES_DB: ${POSTGRES_DB:-}
+    POSTGRES_USER: ${POSTGRES_USER:-}
+    POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-}
+    ALLOWED_HOSTS: ${ALLOWED_HOSTS:-}
+    CSRF_TRUSTED_ORIGINS: ${CSRF_TRUSTED_ORIGINS:-}
+    PUBLIC_BASE_URL: ${PUBLIC_BASE_URL:-}
+    REQUIRE_MFA: ${REQUIRE_MFA:-}
+    AV_REQUIRED: ${AV_REQUIRED:-}
+    CLAMD_HOST: ${CLAMD_HOST:-}
+    CLAMD_PORT: ${CLAMD_PORT:-}
+    EMAIL_BACKEND: ${EMAIL_BACKEND:-}
+    EMAIL_HOST: ${EMAIL_HOST:-}
+    EMAIL_PORT: ${EMAIL_PORT:-}
+    EMAIL_USE_TLS: ${EMAIL_USE_TLS:-}
+    EMAIL_HOST_USER: ${EMAIL_HOST_USER:-}
+    EMAIL_HOST_PASSWORD: ${EMAIL_HOST_PASSWORD:-}
+    DEFAULT_FROM_EMAIL: ${DEFAULT_FROM_EMAIL:-}
+    DEMO_PASSWORD: ${DEMO_PASSWORD:-}
+    POSTGRES_HOST: db
+    REDIS_URL: redis://:${REDIS_PASSWORD}@redis:6379/0
+    S3_ENDPOINT_URL: http://storage:9000
+    S3_ACCESS_KEY: ${S3_ACCESS_KEY}
+    S3_SECRET_KEY: ${S3_SECRET_KEY}
+    S3_BUCKET: private-assets
+    TRUST_PROXY: '1'
+  restart: unless-stopped
+  networks: [internal]
+  depends_on:
+    db: {condition: service_healthy}
+    redis: {condition: service_healthy}
+    storage-init: {condition: service_completed_successfully}
+services:
+  db:
+    image: postgres:17-bookworm
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB}
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+    volumes: [postgres-data:/var/lib/postgresql/data]
+    networks: [internal]
+    restart: unless-stopped
+    healthcheck:
+      test: [CMD-SHELL, 'pg_isready -U "$${POSTGRES_USER}" -d "$${POSTGRES_DB}"']
+      interval: 5s
+      timeout: 5s
+      retries: 20
+  redis:
+    image: redis:7.4-bookworm
+    command: [redis-server, --requirepass, '${REDIS_PASSWORD}', --maxmemory, 256mb, --maxmemory-policy, noeviction]
+    networks: [internal]
+    restart: unless-stopped
+    healthcheck:
+      test: [CMD-SHELL, 'redis-cli -a "${REDIS_PASSWORD}" ping | grep PONG']
+      interval: 5s
+      timeout: 5s
+      retries: 20
+  storage:
+    image: atelier-minio:source-local
+    build:
+      context: ./infra/storage
+      dockerfile: minio.Dockerfile
+    pull_policy: never
+    command: server /data --console-address :9001
+    environment:
+      MINIO_ROOT_USER: ${MINIO_ROOT_USER}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD}
+    volumes: [object-data:/data]
+    networks: [internal]
+    restart: unless-stopped
+  storage-init:
+    image: atelier-mc:source-local
+    build:
+      context: ./infra/storage
+      dockerfile: mc.Dockerfile
+    pull_policy: never
+    environment:
+      S3_ACCESS_KEY: ${S3_ACCESS_KEY}
+      S3_SECRET_KEY: ${S3_SECRET_KEY}
+      MINIO_ROOT_USER: ${MINIO_ROOT_USER}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD}
+    volumes: [./infra/storage-policy.json:/policy.json:ro]
+    entrypoint: /bin/sh
+    command: >-
+      -c 'until mc alias set local http://storage:9000 "$$MINIO_ROOT_USER" "$$MINIO_ROOT_PASSWORD"; do sleep 3; done;
+      mc mb --ignore-existing local/private-assets && mc anonymous set none local/private-assets &&
+      mc version enable local/private-assets &&
+      mc admin user add local "$$S3_ACCESS_KEY" "$$S3_SECRET_KEY" &&
+      mc admin policy create local atelier-assets /policy.json &&
+      mc admin policy attach local atelier-assets --user "$$S3_ACCESS_KEY"'
+    networks: [internal]
+    depends_on: [storage]
+  backend:
+    <<: *backend
+  migrate:
+    <<: *backend
+    profiles: [tools]
+    restart: 'no'
+    command: python manage.py migrate --noinput
+  worker:
+    <<: *backend
+    command: celery -A config worker -l INFO --concurrency=2
+  beat:
+    <<: *backend
+    command: celery -A config beat -l INFO --schedule=/tmp/celerybeat-schedule
+  frontend:
+    build: ./frontend
+    environment:
+      API_INTERNAL_URL: http://backend:8000
+    restart: unless-stopped
+    networks: [internal]
+    depends_on: [backend]
+  gateway:
+    image: caddy:2.10-alpine
+    ports: ['127.0.0.1:8080:80']
+    environment:
+      DOMAIN: ${DOMAIN:-localhost}
+    volumes:
+      - ${CADDY_CONFIG:-./infra/Caddyfile.dev}:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+    networks: [internal]
+    depends_on: [backend,frontend]
+    restart: unless-stopped
+  clamav:
+    image: clamav/clamav:1.4
+    profiles: [security]
+    volumes: [clamav-data:/var/lib/clamav]
+    networks: [internal]
+    restart: unless-stopped
+    healthcheck:
+      test: [CMD, clamdcheck.sh]
+      interval: 30s
+      timeout: 10s
+      retries: 20
+networks:
+  internal:
+volumes:
+  postgres-data:
+  object-data:
+  clamav-data:
+  caddy-data:
+  caddy-config:

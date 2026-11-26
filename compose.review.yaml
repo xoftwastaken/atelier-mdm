@@ -1,0 +1,17 @@
+# Isolated local review. Always use -p atelier-mdm-review (see docs/reviews).
+services:
+  backend:
+    image: atelier-mdm-review-backend:local
+    environment:
+      PUBLIC_BASE_URL: http://localhost:8081
+      CSRF_TRUSTED_ORIGINS: http://localhost:8081
+  migrate:
+    image: atelier-mdm-review-backend:local
+  worker:
+    image: atelier-mdm-review-backend:local
+  beat:
+    image: atelier-mdm-review-backend:local
+  frontend:
+    image: atelier-mdm-review-frontend:local
+  gateway:
+    ports: !override ['127.0.0.1:8081:80']

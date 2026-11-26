@@ -1,0 +1,43 @@
+{% extends "account/base.html" %}
+{% block head_title %}Подтверждение по коду · Atelier{% endblock %}
+{% block content %}
+  <h1>{% block code_title %}{% endblock %}</h1>
+  <p>Мы отправили код на <strong>{{ email }}</strong>. Код действителен в течение {% block code_minutes %}{% endblock %} минут.</p>
+  {% if demo_mailbox_url %}
+    <p class="mfa-hint">На локальном стенде письмо можно открыть в <a href="{{ demo_mailbox_url }}" target="_blank" rel="noopener noreferrer">демо-почте</a>.</p>
+  {% endif %}
+  <form method="post">
+    {% csrf_token %}
+    {{ redirect_field }}
+    {{ verify_form.as_p }}
+    <button type="submit">Подтвердить код</button>
+    {% if can_resend %}<button type="submit" form="atelier-resend" class="secondary">Отправить код снова</button>{% endif %}
+  </form>
+  {% if can_resend %}
+    <form id="atelier-resend" method="post">
+      {% csrf_token %}
+      {{ redirect_field }}
+      <input type="hidden" name="action" value="resend">
+    </form>
+  {% endif %}
+  {% if can_change %}
+    <details {% if change_form.errors %}open{% endif %}>
+      <summary>Указать другую почту</summary>
+      <form method="post">
+        {% csrf_token %}
+        {{ redirect_field }}
+        {{ change_form.as_p }}
+        <button type="submit" name="action" value="change">Отправить код на другой адрес</button>
+      </form>
+    </details>
+  {% endif %}
+  {% if cancel_url %}
+    <a href="{{ cancel_url }}">Отмена</a>
+  {% else %}
+    <form method="post" action="{% url 'account_logout' %}">
+      {% csrf_token %}
+      <input type="hidden" name="next" value="{% url 'account_login' %}">
+      <button type="submit" class="secondary">Отмена</button>
+    </form>
+  {% endif %}
+{% endblock %}

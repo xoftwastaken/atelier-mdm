@@ -1,0 +1,11 @@
+{% extends "account/auth_form.html" %}
+{% block auth_title %}Регистрация{% endblock %}
+{% block heading %}Создать аккаунт{% endblock %}
+{% block intro %}Придумайте имя пользователя и укажите свою почту. На неё придёт код подтверждения.{% endblock %}
+{% block submit %}Получить код подтверждения{% endblock %}
+{% block account_switch %}
+  <nav class="account-switch" aria-label="Вход и регистрация">
+    <a href="{{ login_url }}">Вход</a>
+    <span aria-current="page">Регистрация</span>
+  </nav>
+{% endblock %}
