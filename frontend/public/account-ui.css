@@ -90,7 +90,7 @@ h1 { font-size: clamp(27px, 3.4vw, 43px); }
 h2 { font-size: 25px; }
 p { margin: 0 0 15px; }
 label { display: inline-block; margin-top: 8px; font-size: 15px; font-weight: 700; }
-input:not([type=checkbox]), select {
+input:not([type=checkbox], [type=radio], [type=hidden]), select {
   width: 100%;
   min-height: 48px;
   margin: 5px 0 8px;
@@ -102,7 +102,7 @@ input:not([type=checkbox]), select {
   font: inherit;
 }
 :is(a, button, input, select):focus-visible { outline: 3px solid #386d60; outline-offset: 2px; }
-input[type=checkbox] { accent-color: var(--dark); }
+input:is([type=checkbox], [type=radio]) { accent-color: var(--dark); }
 button {
   min-height: 44px;
   margin: 10px 0;
@@ -149,6 +149,115 @@ code { overflow-wrap: anywhere; background: var(--soft); padding: 1px 5px; borde
 .password-toggle svg { width: 21px; height: 21px; }
 .password-toggle .eye-slash { visibility: hidden; }
 .password-toggle[aria-pressed=true] .eye-slash { visibility: visible; }
+
+.account-manage {
+  background: #fff;
+  font-size: 15px;
+}
+.account-manage .account-site-header {
+  border-bottom: 1px solid var(--soft);
+}
+.account-manage .account-layout {
+  display: grid;
+  grid-template-columns: minmax(210px, 250px) minmax(0, 760px);
+  gap: clamp(20px, 4vw, 48px);
+  max-width: 1140px;
+  margin: clamp(16px, 4vh, 38px) auto 48px;
+  padding-inline: clamp(16px, 3vw, 28px);
+}
+.account-manage .account-content {
+  border: 0;
+  border-radius: 0;
+  padding: 0;
+}
+.account-manage h1 { font-size: clamp(25px, 4vw, 30px); }
+.account-manage h2 { font-size: 21px; }
+.security-nav {
+  display: grid;
+  align-content: start;
+  gap: 5px;
+  padding: 10px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  align-self: start;
+}
+.security-nav-title { margin: 4px 10px; font-size: 14px; font-weight: 800; }
+.security-nav a {
+  padding: 10px;
+  border-radius: 10px;
+  min-height: 44px;
+  text-decoration: none;
+}
+.security-nav a:is(:hover, [aria-current]) { background: var(--soft); }
+.security-nav a[aria-current] { font-weight: 800; }
+.security-panel {
+  margin: 18px 0;
+  padding: clamp(16px, 3vw, 24px);
+  border: 1px solid var(--line);
+  border-radius: 20px;
+  box-shadow: 0 1px 2px #243f3c08, 0 3px 16px #243f3c0a;
+}
+.security-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px 20px;
+  padding-block: 12px;
+}
+.security-row + .security-row { border-top: 1px solid var(--line); }
+.security-row > * { min-width: 0; }
+.security-address, .session-agent { overflow-wrap: anywhere; }
+.session-agent { margin: 4px 0 8px; color: var(--muted); font-size: 14px; }
+.session-facts, .security-actions, .security-badges {
+  display: flex;
+  gap: 8px 14px;
+  flex-wrap: wrap;
+  align-items: flex-start;
+}
+.session-facts { margin: 0; }
+.session-facts dt { color: var(--muted); font-size: 13px; }
+.session-facts dd { margin: 0; }
+.security-badges { margin-top: 5px; }
+.security-badge {
+  display: inline-flex;
+  padding: 3px 9px;
+  border-radius: 100px;
+  background: var(--soft);
+  font-size: 13px;
+  font-weight: 700;
+}
+.account-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  margin: 0;
+  padding: 8px 14px;
+  border: 1px solid transparent;
+  border-radius: 12px;
+  background: var(--dark);
+  color: #fff;
+  font-weight: 700;
+  text-align: center;
+  text-decoration: none;
+}
+.account-button:hover { background: #35544e; }
+.account-button.secondary { color: var(--ink); background: #fff; border-color: var(--line); }
+.account-button.danger { color: #842d23; background: #fff; border-color: #e5c4bf; }
+.account-button.secondary:hover { background: var(--soft); }
+.account-button.danger:hover { background: #fef2ef; }
+.security-panel > .account-button { margin-top: 10px; }
+.security-panel form:not(.security-actions) > .account-button { margin-top: 8px; }
+.account-manage img { display: block; max-width: min(100%, 220px); height: auto; }
+.account-manage :is(input, select) { max-width: 480px; }
+.account-manage .password-control { max-width: 480px; }
+.account-manage form > .security-actions { margin-top: 12px; }
+@media (max-width: 680px) {
+  .account-manage .account-layout { grid-template-columns: minmax(0, 1fr); gap: 16px; }
+  .security-nav { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .security-nav-title { grid-column: 1 / -1; }
+}
 @media (max-width: 819px) {
   .account-entry .account-layout { display: block; width: min(550px, calc(100% - 32px)); }
   .account-entry .account-content { min-height: 0; }

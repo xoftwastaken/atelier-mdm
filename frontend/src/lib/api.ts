@@ -49,6 +49,7 @@ export async function api(
           : JSON.stringify(body),
   });
   if (res.status === 204) return null;
+  if (res.ok && res.headers.get("content-type")?.startsWith("text/csv")) return res.blob();
   const data = await res
     .json()
     .catch(() => ({ detail: "Сервер временно недоступен." }));

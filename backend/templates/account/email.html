@@ -1,0 +1,49 @@
+{% extends "account/base_manage_email.html" %}
+{% block head_title %}Электронная почта · Atelier{% endblock %}
+{% block content %}
+<h1>Электронная почта</h1>
+<p class="auth-intro">Просматривайте адреса, связанные с аккаунтом. Новый адрес нужно подтвердить кодом из письма.</p>
+<section class="security-panel" aria-labelledby="email-list-title">
+  <h2 id="email-list-title">Ваши адреса</h2>
+  {% url 'account_email' as email_url %}
+  {% for address in emailaddresses %}
+    <div class="security-row">
+      <div>
+        <strong class="security-address">{{ address.email }}</strong>
+        <div class="security-badges">
+          {% if address.primary %}<span class="security-badge">Основной</span>{% endif %}
+          <span class="security-badge">{% if address.verified %}Подтверждён{% else %}Ждёт подтверждения{% endif %}</span>
+        </div>
+      </div>
+      {% if not address.primary or not address.verified %}
+        <form class="security-actions" method="post" action="{{ email_url }}">
+          {% csrf_token %}
+          <input type="hidden" name="email" value="{{ address.email }}">
+          {% if not address.verified %}<button class="account-button secondary" type="submit" name="action_send">Отправить код</button>{% endif %}
+          {% if not address.primary %}
+            {% if address.verified %}<button class="account-button secondary" type="submit" name="action_primary">Сделать основным</button>{% endif %}
+            <button class="account-button danger" type="submit" name="action_remove" data-account-confirm="Удалить этот адрес из аккаунта?">Удалить</button>
+          {% endif %}
+        </form>
+      {% endif %}
+    </div>
+  {% empty %}
+    <p>К аккаунту пока не привязано ни одного адреса.</p>
+  {% endfor %}
+</section>
+{% if can_add_email %}
+  <section class="security-panel" aria-labelledby="add-email-title">
+    <h2 id="add-email-title">Добавить адрес</h2>
+    <form method="post" action="{{ email_url }}">
+      {% csrf_token %}
+      {{ form.non_field_errors }}
+      <div class="auth-field">
+        {{ form.email.label_tag }}
+        {{ form.email }}
+        {{ form.email.errors }}
+      </div>
+      <button class="account-button" type="submit" name="action_add">Отправить код подтверждения</button>
+    </form>
+  </section>
+{% endif %}
+{% endblock %}

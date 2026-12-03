@@ -1,3 +1,4 @@
+import csv
 import io
 import re
 from types import SimpleNamespace
@@ -5,13 +6,15 @@ from types import SimpleNamespace
 import pytest
 from PIL import Image
 from django.utils import timezone
+from django.core.files.uploadedfile import SimpleUploadedFile
 from rest_framework.test import APIClient
 
 from core.models import (
     Asset, AssetVersion, Assignment, Audit, Capsule, Collection, Instance,
     FieldDefinition, Item, ItemRequest, Loan, Look, LookItem, Membership, Organization,
-    Notification, Publication, PublicationReport, Reservation, Revision, Role, Taxon, User,
+    Notification, Operation, Publication, PublicationReport, Reservation, Revision, Role, Taxon, User,
 )
+from core.tasks import expire_reservations
 
 pytestmark = pytest.mark.django_db
 
@@ -64,6 +67,146 @@ def upload_photo(mdm, user):
     response = mdm.client.post(url(mdm, f"items/{mdm.item.pk}/assets"), {"kind": "photo", "file": photo}, format="multipart")
     assert response.status_code == 201, response.content
     return response.json()["id"]
+
+
+@pytest.mark.parametrize(("field", "value"), [("recipient", None), ("purpose", 42)])
+def test_issue_rejects_non_text_without_changing_stock(mdm, field, value):
+    mdm.client.force_login(mdm.owner)
+    mdm.item.approved_revision = 1
+    mdm.item.save(update_fields=["approved_revision"])
+    instance = Instance.objects.create(org=mdm.org, item=mdm.item, inventory_no="ISSUE-QA")
+    due, _ = interval()
+    payload = {"version": 1, "recipient": "Хранитель", "purpose": "Примерка", "due_at": due.isoformat()}
+    payload[field] = value
+    response = mdm.client.post(
+        url(mdm, f"instances/{instance.pk}/operations/issue"), payload,
+        format="json", HTTP_IDEMPOTENCY_KEY="invalid-field",
+    )
+    assert response.status_code == 400
+    instance.refresh_from_db()
+    assert (instance.status, instance.version) == ("available", 1)
+    assert not Loan.objects.filter(instance=instance).exists()
+    assert not Operation.objects.filter(instance=instance).exists()
+
+
+def test_inventory_move_service_retire_and_restore(mdm):
+    mdm.client.force_login(mdm.owner)
+    location = Taxon.objects.create(org=mdm.org, kind="location", name="Стеллаж № 2")
+    instance = Instance.objects.create(org=mdm.org, item=mdm.item, inventory_no="MOVEMENT-QA")
+    operations = [
+        ("move", {"location": str(location.pk)}, "available"),
+        ("service", {}, "service"),
+        ("service", {}, "available"),
+        ("retire", {}, "retired"),
+        ("restore", {}, "available"),
+    ]
+    for version, (action, data, status) in enumerate(operations, 1):
+        response = mdm.client.post(
+            url(mdm, f"instances/{instance.pk}/operations/{action}"),
+            {"version": version, **data}, format="json", HTTP_IDEMPOTENCY_KEY=f"movement-{version}",
+        )
+        assert response.status_code == 200, response.content
+        instance.refresh_from_db()
+        assert (instance.status, instance.version, instance.location_id) == (status, version + 1, location.pk)
+    assert Operation.objects.filter(instance=instance).count() == len(operations)
+
+
+def test_inventory_export_matches_filters_and_collection_permissions(mdm):
+    endpoint = url(mdm, "instances/export")
+    grant(mdm, ["inventory.read"])
+    assert mdm.client.get(endpoint).status_code == 404
+    role = Role.objects.create(org=mdm.org, name="Stockkeeper", collection=mdm.collection,
+                               permissions=["inventory.manage"])
+    Assignment.objects.create(org=mdm.org, member=mdm.membership, role=role)
+    hidden = Item.objects.create(org=mdm.org, collection=mdm.other_collection, code="HIDDEN",
+                                 title="Master", author=mdm.owner, clearance=0)
+    restricted = Item.objects.create(org=mdm.org, collection=mdm.collection, code="SECRET",
+                                     title="Master", author=mdm.owner, clearance=2)
+    for item, number, status in [
+        (mdm.item, "QA-1", "available"), (mdm.item, "QA-2", "issued"),
+        (hidden, "QA-3", "available"), (restricted, "QA-4", "available"),
+        (mdm.item, "OTHER", "available"),
+    ]:
+        Instance.objects.create(org=mdm.org, item=item, inventory_no=number, status=status)
+    response = mdm.client.get(endpoint, {"q": "QA-", "status": "available"})
+    assert response.status_code == 200
+    assert response.headers["Content-Disposition"] == "attachment; filename=inventory.csv"
+    records = list(csv.DictReader(io.StringIO(response.content.decode("utf-8-sig"), newline="")))
+    assert [(row["Инвентарный номер"], row["Статус"]) for row in records] == [("QA-1", "Доступно")]
+    assert Audit.objects.filter(org=mdm.org, action="inventory.exported").exists()
+
+
+def test_catalog_export_and_manual_source_link(mdm):
+    assert mdm.client.get(url(mdm, "export")).status_code == 404
+    mdm.client.force_login(mdm.owner)
+    source_url = url(mdm, f"items/{mdm.item.pk}/sources")
+    link = {"source": "Склад", "key": "legacy-item-01"}
+    assert mdm.client.post(source_url, link, format="json").status_code == 201
+    assert mdm.client.post(source_url, link, format="json").status_code == 409
+    assert [row["key"] for row in mdm.client.get(source_url).json()] == [link["key"]]
+    mdm.item.title = "=1+1"
+    mdm.item.save(update_fields=["title"])
+    export = mdm.client.get(url(mdm, "export"))
+    assert export.status_code == 200
+    assert export.headers["Content-Disposition"] == "attachment; filename=catalog.csv"
+    rows = list(csv.DictReader(io.StringIO(export.content.decode("utf-8-sig"), newline="")))
+    assert [(row["code"], row["title"]) for row in rows] == [(mdm.item.code, "'=1+1")]
+    assert Audit.objects.filter(org=mdm.org, action="catalog.exported").exists()
+
+
+def test_avatar_upload_preview_validation_and_removal(mdm):
+    mdm.client.force_login(mdm.owner)
+    content = io.BytesIO()
+    Image.new("RGBA", (30, 40), (0, 100, 255, 170)).save(content, "PNG")
+    upload = SimpleUploadedFile("avatar.png", content.getvalue(), content_type="image/png")
+    response = mdm.client.post("/api/profile/avatar/", {"file": upload}, format="multipart")
+    assert response.status_code == 201, response.content
+    public_url = response.json()["avatar_url"]
+    public = APIClient()
+    served = public.get(public_url)
+    assert served.status_code == 200
+    with Image.open(io.BytesIO(b"".join(served.streaming_content))) as result:
+        assert (result.format, result.size) == ("JPEG", (512, 512))
+    invalid = SimpleUploadedFile("invalid.png", b"not an image", content_type="image/png")
+    assert mdm.client.post("/api/profile/avatar/", {"file": invalid}, format="multipart").status_code == 400
+    assert public.get(public_url).status_code == 200
+    assert mdm.client.delete("/api/profile/avatar/").status_code == 200
+    assert public.get(public_url).status_code == 404
+
+
+def test_expiration_only_closes_active_elapsed_reservations(mdm):
+    instance = Instance.objects.create(org=mdm.org, item=mdm.item, inventory_no="EXPIRY-QA")
+    now = timezone.now()
+    past = {"starts_at": now - timezone.timedelta(days=2), "ends_at": now - timezone.timedelta(days=1)}
+    future = {"starts_at": now + timezone.timedelta(days=1), "ends_at": now + timezone.timedelta(days=2)}
+    for status, dates in [("active", past), ("active", future), ("cancelled", past)]:
+        Reservation.objects.create(org=mdm.org, instance=instance, user=mdm.owner, status=status, **dates)
+    assert expire_reservations.run() == 1
+    assert set(Reservation.objects.filter(instance=instance).values_list("status", flat=True)) == {
+        "expired", "active", "cancelled",
+    }
+
+
+def test_scheduled_publication_appears_at_its_date(mdm):
+    photo_id = upload_photo(mdm, mdm.owner)
+    item_url = f"items/{mdm.item.pk}"
+    for action, version in (("submit", 1), ("approve", 2)):
+        response = mdm.client.post(url(mdm, f"{item_url}/workflow/{action}"),
+                                   {"version": version}, format="json")
+        assert response.status_code == 200, response.content
+
+    start, _ = interval()
+    response = mdm.client.post(url(mdm, f"{item_url}/publish"), {
+        "version": 3, "assets": [photo_id], "scheduled_at": start.isoformat(),
+    }, format="json")
+    assert response.status_code == 200, response.content
+    publication = Publication.objects.get(item=mdm.item)
+    assert publication.scheduled_at == start
+    public = APIClient()
+    path = f"/api/public/catalog/{publication.pk}/"
+    assert public.get(path).status_code == 404
+    Publication.objects.filter(pk=publication.pk).update(scheduled_at=timezone.now() - timezone.timedelta(seconds=1))
+    assert public.get(path).status_code == 200
 
 
 @pytest.mark.parametrize("role,catalog,inventory,audit_log,moderation", [

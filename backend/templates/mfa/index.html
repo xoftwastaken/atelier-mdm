@@ -4,11 +4,9 @@
     {% trans "Двухфакторная защита" %}
 {% endblock head_title %}
 {% block content %}
-    {% element h1 tags="mfa,index" %}
-        {% trans "Двухфакторная защита" %}
-    {% endelement %}
+    <h1>Двухфакторная защита</h1>
     {% element p %}
-        {% blocktranslate %}Второй фактор защищает аккаунт, если пароль окажется скомпрометирован. Привилегированным участникам он требуется для критичных действий.{% endblocktranslate %}
+        Используйте одноразовый код из приложения для защиты входа в аккаунт.
     {% endelement %}
     {% if "totp" in MFA_SUPPORTED_TYPES %}
         {% element panel %}
@@ -18,11 +16,11 @@
             {% slot body %}
                 {% if authenticators.totp %}
                     {% element p %}
-                        {% translate "Подключено: одноразовые коды из приложения (Google Authenticator и совместимые)." %}
+                        <span class="security-badge">Подключено</span>
                     {% endelement %}
                 {% else %}
                     {% element p %}
-                        {% translate "Не подключено. Приложение на телефоне генерирует код каждые 30 секунд — интернет и SMS не нужны." %}
+                        <span class="security-badge">Не подключено</span>
                     {% endelement %}
                 {% endif %}
             {% endslot %}
@@ -59,7 +57,7 @@
                         {% endif %}
                     {% else %}
                         {% element p %}
-                            {% translate "Коды восстановления — единственный способ войти в аккаунт при потере телефона. Сгенерируйте их сразу после подключения приложения и сохраните в надёжном месте." %}
+                            Подключите приложение, чтобы получить резервные коды для входа при потере доступа к нему.
                         {% endelement %}
                     {% endif %}
                 {% endslot %}

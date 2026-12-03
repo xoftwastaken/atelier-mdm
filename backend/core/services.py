@@ -302,8 +302,12 @@ def operate(request, instance, action, data, key):
             conflicts = overlaps.exclude(user=request.user)
         if conflicts.exists():
             raise Conflict("Экземпляр зарезервирован другим пользователем.")
-        recipient = str(data.get("recipient", "")).strip()
-        purpose = str(data.get("purpose", "")).strip()
+        recipient = data.get("recipient")
+        purpose = data.get("purpose")
+        if not isinstance(recipient, str) or not isinstance(purpose, str):
+            raise ValidationError("Укажите получателя и цель выдачи текстом.")
+        recipient = recipient.strip()
+        purpose = purpose.strip()
         if not recipient or len(recipient) > 160 or not purpose or len(purpose) > 500:
             raise ValidationError("Укажите получателя и цель выдачи.")
         loan = Loan.objects.create(

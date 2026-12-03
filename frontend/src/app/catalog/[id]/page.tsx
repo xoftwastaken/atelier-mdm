@@ -38,7 +38,7 @@ export default function Detail({
     [message, setMessage] = useState(""),
     [note, setNote] = useState(""),
     [user, setUser] = useState<Row | null>(null);
-  const [report, setReport] = useState<string | null>(null);
+  const [report, setReport] = useState<{ path: string; kind: "publication" | "comment" } | null>(null);
   async function load() {
     try {
       const [i, c, s] = await Promise.all([
@@ -121,13 +121,13 @@ export default function Detail({
                 </div>
               </div>
               <section className="detail-info">
-                <a
+                <Link
                   className="detail-author"
-                  href={`/?organization=${item.organization_id}`}
+                  href={`/creators/${item.organization_id}`}
                 >
                   <span>{item.organization[0]}</span>
                   {item.organization}
-                </a>
+                </Link>
                 <h1>{item.title}</h1>
                 <p className="muted">{item.collection}</p>
                 <div className="detail-description">
@@ -221,7 +221,7 @@ export default function Detail({
                 </p>
                 <button
                   className="button full"
-                  onClick={() => setReport(`/api/public/catalog/${id}/report/`)}
+                  onClick={() => setReport({ path: `/api/public/catalog/${id}/report/`, kind: "publication" })}
                 >
                   <Flag size={17} /> Пожаловаться на публикацию
                 </button>
@@ -303,7 +303,7 @@ export default function Detail({
                     <button
                       title="Пожаловаться"
                       aria-label="Пожаловаться на комментарий"
-                      onClick={() => setReport(`/api/comments/${c.id}/`)}
+                      onClick={() => setReport({ path: `/api/comments/${c.id}/`, kind: "comment" })}
                     >
                       <Flag size={15} />
                     </button>
@@ -329,7 +329,9 @@ export default function Detail({
         <ActionDialog
           title="Пожаловаться"
           action="Отправить жалобу"
-          description="Расскажите, какое правило нарушено. Жалобу рассмотрит модератор платформы."
+          description={report.kind === "comment"
+            ? "Расскажите, какое правило нарушено. Жалобу рассмотрит модератор модного дома."
+            : "Расскажите, какое правило нарушено. Жалобу рассмотрит модератор платформы."}
           close={() => setReport(null)}
           onConfirm={async (reason) => {
             if (!user) {
@@ -338,7 +340,7 @@ export default function Detail({
                 encodeURIComponent(location.pathname);
               return;
             }
-            await api(report, "POST", { reason });
+            await api(report.path, "POST", { reason });
             setNote("Жалоба отправлена модераторам.");
           }}
         />

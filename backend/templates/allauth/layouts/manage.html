@@ -1,0 +1,18 @@
+{% extends "allauth/layouts/base.html" %}
+{% block account_layout %}account-manage{% endblock %}
+{% block back_link %}
+  <a class="account-home" href="/account"><span aria-hidden="true">←</span> Настройки аккаунта</a>
+{% endblock %}
+{% block account_navigation %}
+  {% url 'account_email' as email_url %}
+  {% url 'account_change_password' as password_url %}
+  {% url 'mfa_index' as mfa_url %}
+  {% url 'usersessions_list' as sessions_url %}
+  <nav class="security-nav" aria-label="Безопасность аккаунта">
+    <p class="security-nav-title">Безопасность</p>
+    <a href="{{ email_url }}"{% if email_url in request.path %} aria-current="page"{% endif %}>Электронная почта</a>
+    <a href="{{ password_url }}"{% if password_url == request.path %} aria-current="page"{% endif %}>Пароль</a>
+    <a href="{{ mfa_url }}"{% if mfa_url in request.path %} aria-current="page"{% endif %}>Двухфакторная защита</a>
+    <a href="{{ sessions_url }}"{% if sessions_url == request.path %} aria-current="page"{% endif %}>Активные сеансы</a>
+  </nav>
+{% endblock %}

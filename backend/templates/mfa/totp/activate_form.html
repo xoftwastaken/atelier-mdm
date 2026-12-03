@@ -13,7 +13,7 @@
     {% url 'mfa_activate_totp' as action_url %}
     {% element form form=form method="post" action=action_url %}
         {% slot body %}
-            {% element img src=totp_svg_data_uri alt=form.secret tags="mfa,totp,qr" %}
+            {% element img src=totp_svg_data_uri alt="QR-код для приложения-аутентификатора" tags="mfa,totp,qr" %}
             {% endelement %}
             {% csrf_token %}
             {% element field id="authenticator_secret" type="text" value=form.secret disabled=True %}

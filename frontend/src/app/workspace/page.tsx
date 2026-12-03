@@ -563,6 +563,10 @@ export default function Workspace() {
     (organization?.scoped_access || []).some((scope: Row) =>
       can("catalog.import", scope.collection) && can("catalog.edit", scope.collection));
   const canExport = organization?.permissions?.includes("catalog.export");
+  const canExportInventory = (organization?.permissions?.includes("inventory.manage") &&
+    organization?.permissions?.includes("inventory.read")) ||
+    (organization?.scoped_access || []).some((scope: Row) =>
+      can("inventory.manage", scope.collection) && can("inventory.read", scope.collection));
   const workQueues = [
     ...(can("catalog.edit") || can("assets.edit") ? ["prepare"] : []),
     ...(can("catalog.approve") ? ["review"] : []),
@@ -1998,6 +2002,20 @@ export default function Workspace() {
                 }
               </p>
             </div>
+            {tab === "inventory" && canExportInventory && (
+              <button className="button" onClick={() => run(async () => {
+                const filters = new URLSearchParams({ q, status: inventoryStatusFilter });
+                const file = await api(base + "instances/export/?" + filters);
+                const url = URL.createObjectURL(file);
+                const link = document.createElement("a");
+                link.href = url;
+                link.download = "inventory.csv";
+                link.click();
+                window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+              }, "Выгрузка остатков готова.")}>
+                <Download size={17} /> Скачать остатки CSV
+              </button>
+            )}
             {[
               "overview",
               "catalog",

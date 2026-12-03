@@ -16,12 +16,13 @@
       <span class="account-brand-mark" aria-hidden="true">a</span>
       <span>atelier.</span>
     </a>
-    <a class="account-home" href="/">
+    {% block back_link %}<a class="account-home" href="/">
       <span aria-hidden="true">←</span> На главную
-    </a>
+    </a>{% endblock %}
   </header>
   <div class="account-layout">
     {% block account_visual %}{% endblock %}
+    {% block account_navigation %}{% endblock %}
     <main class="account-content" id="main-content">
       {% if messages %}
         <ul class="account-messages" role="status">

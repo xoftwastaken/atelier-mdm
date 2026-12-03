@@ -5,6 +5,7 @@ import hashlib
 import os
 import subprocess
 import time
+import webbrowser
 from urllib.request import ProxyHandler, build_opener
 
 from init_env import ROOT, create_env
@@ -44,6 +45,7 @@ def main():
     parser.add_argument("action", nargs="?", choices=("start", "stop", "check", "logs"), default="start")
     parser.add_argument("--port", type=int, default=8082)
     parser.add_argument("--mail-port", type=int, default=8026)
+    parser.add_argument("--open", action="store_true", help="Open Workspace in the default browser after startup.")
     args = parser.parse_args()
     if any(not 1024 <= port <= 65535 for port in (args.port, args.mail_port)) or args.port == args.mail_port:
         parser.error("Choose different site and mail ports between 1024 and 65535.")
@@ -107,6 +109,8 @@ def main():
             print(f"Atelier MDM is ready: {url}/workspace")
             print("Demo login: owner@atelier.test. Password: DEMO_PASSWORD in .env.team.")
             print(f"Demo inbox: {mail_url}")
+            if args.open:
+                webbrowser.open(f"{url}/workspace")
     except FileNotFoundError:
         parser.exit(1, "Docker is unavailable. Install or start Docker and retry.\n")
     except (subprocess.SubprocessError, RuntimeError) as error:

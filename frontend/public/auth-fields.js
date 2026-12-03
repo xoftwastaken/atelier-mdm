@@ -16,6 +16,13 @@ for (const input of document.querySelectorAll('input[type="password"]')) {
     const visible = input.type === "password";
     input.type = visible ? "text" : "password";
     button.setAttribute("aria-pressed", String(visible));
-    button.title = visible ? "Скрыть пароль" : action;
+    const nextAction = visible ? "Скрыть пароль (" + label + ")" : action;
+    button.setAttribute("aria-label", nextAction);
+    button.title = nextAction;
   });
 }
+
+document.addEventListener("submit", (event) => {
+  const prompt = event.submitter?.dataset.accountConfirm;
+  if (prompt && !window.confirm(prompt)) event.preventDefault();
+});

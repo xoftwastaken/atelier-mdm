@@ -49,6 +49,23 @@ def text(data, key, limit=160):
     return v.strip()
 
 
+def csv_download(filename, headers, rows):
+    def safe(value):
+        value = str(value)
+        if value.startswith(("\t", "\r", "\n")) or value.lstrip().startswith(("=", "+", "-", "@")):
+            return "'" + value
+        return value
+
+    output = io.StringIO(newline="")
+    writer = csv.writer(output)
+    writer.writerow(headers)
+    writer.writerows(map(safe, row) for row in rows)
+    response = HttpResponse("\ufeff" + output.getvalue(), content_type="text/csv; charset=utf-8")
+    response["Content-Disposition"] = f'attachment; filename={filename}'
+    response["Cache-Control"] = "private, no-store"
+    return response
+
+
 def live():
     return (
         Publication.objects.filter(
@@ -875,7 +892,7 @@ class InstanceView(TenantView):
             .select_related("item__collection", "location", "condition")
             .order_by("-created_at", "-id")
         )
-        if self.action == "list":
+        if self.action in {"list", "export"}:
             query = self.request.query_params.get("q", "").strip()
             status = self.request.query_params.get("status")
             if query:
@@ -885,6 +902,32 @@ class InstanceView(TenantView):
             if status:
                 instances = instances.filter(status=status)
         return instances
+
+    @action(detail=False, methods=["get"])
+    def export(self, request, **kwargs):
+        collections = allowed_collections(request, self.org, "inventory.manage").filter(
+            pk__in=allowed_collections(request, self.org, "inventory.read")
+        )
+        if not collections.exists():
+            raise NotFound("Выгрузка остатков недоступна.")
+        mfa(request)
+        instances = self.get_queryset().filter(item__collection__in=collections)
+        labels = {
+            "available": "Доступно", "issued": "Выдано",
+            "service": "На обслуживании", "retired": "Списано",
+        }
+        response = csv_download(
+            "inventory.csv",
+            ["Инвентарный номер", "Модель", "Мастер-код", "Коллекция", "Размер", "Статус", "Место хранения"],
+            (
+                (record.inventory_no, record.item.title, record.item.code, record.item.collection.title,
+                 record.size, labels.get(record.status, record.status),
+                 "У получателя" if record.status == "issued" else record.location.name if record.location else "")
+                for record in instances.iterator()
+            ),
+        )
+        audit(self.org, request.user, "inventory.exported", self.org)
+        return response
 
     def create(self, request, **kwargs):
         s = self.get_serializer(data=request.data)
@@ -1600,20 +1643,10 @@ def export_csv(request, org_id):
     org = get_object_or_404(Organization, pk=org_id)
     require(request, org, "catalog.export", critical=True)
     qs = visible_items(request, org, Item.objects.filter(org=org), "catalog.export")
-    out = io.StringIO()
-    w = csv.writer(out)
-    w.writerow(["code", "title", "state", "version"])
-
-    def safe(v):
-        v = str(v)
-        return "'" + v if v.lstrip().startswith(("=", "+", "-", "@", "\t", "\r")) else v
-
-    for i in qs.iterator():
-        w.writerow([safe(i.code), safe(i.title), i.state, i.version])
+    response = csv_download("catalog.csv", ["code", "title", "state", "version"],
+                            qs.values_list("code", "title", "state", "version").iterator())
     audit(org, request.user, "catalog.exported", org)
-    r = HttpResponse("\ufeff" + out.getvalue(), content_type="text/csv; charset=utf-8")
-    r["Content-Disposition"] = "attachment; filename=catalog.csv"
-    return r
+    return response
 
 
 @api_view(["POST"])
@@ -1913,6 +1946,7 @@ def assignments_list(request, org_id):
 
 
 @api_view(["GET", "POST"])
+@transaction.atomic
 def source_links(request, org_id, pk):
     org = get_object_or_404(Organization, pk=org_id)
     item = get_object_or_404(Item, org=org, pk=pk)
@@ -1935,7 +1969,11 @@ def source_links(request, org_id, pk):
     if source.casefold().startswith(SOURCE_PREFIX):
         raise ValidationError("Связь с этим источником создаётся при загрузке CSV.")
     key = text(request.data, "key", 160)
-    obj = ExternalID.objects.create(org=org, item=item, source=source, key=key)
+    obj, created = ExternalID.objects.get_or_create(
+        org=org, source=source, key=key, defaults={"item": item}
+    )
+    if not created:
+        raise Conflict("Этот внешний ключ уже связан с моделью.")
     audit(org, request.user, "source.linked", item, {"source": source, "key": key})
     return Response({"id": str(obj.pk)}, status=201)
 

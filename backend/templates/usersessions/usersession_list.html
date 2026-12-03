@@ -1,0 +1,34 @@
+{% extends "usersessions/base_manage.html" %}
+{% block head_title %}Активные сеансы · Atelier{% endblock %}
+{% block content %}
+<h1>Активные сеансы</h1>
+<p class="auth-intro">Проверьте, где выполнен вход. Если вы не узнаёте устройство, завершите остальные сеансы.</p>
+<section class="security-panel" aria-labelledby="session-list-title">
+  <h2 id="session-list-title">Устройства и браузеры</h2>
+  {% for session in sessions %}
+    <div class="security-row">
+      <div>
+        <strong>{% if session.is_current %}Этот сеанс{% else %}Другой сеанс{% endif %}</strong>
+        <p class="session-agent">{{ session.user_agent|default:"Браузер не сообщил сведения об устройстве" }}</p>
+        <dl class="session-facts">
+          <div><dt>Вход</dt><dd>{{ session.created_at|date:"d.m.Y, H:i T" }}</dd></div>
+          {% if show_last_seen_at %}<div><dt>Последняя активность</dt><dd>{{ session.last_seen_at|date:"d.m.Y, H:i T" }}</dd></div>{% endif %}
+          <div><dt>IP-адрес</dt><dd>{{ session.ip|default:"Не определён" }}</dd></div>
+        </dl>
+      </div>
+      {% if session.is_current %}<span class="security-badge">Текущий</span>{% endif %}
+    </div>
+  {% empty %}
+    <p>Пока нет сохранённых сведений о сеансах. Они появятся при следующем входе.</p>
+  {% endfor %}
+  {% if session_count > 1 %}
+    <form class="security-actions" method="post" action="{% url 'usersessions_list' %}">
+      {% csrf_token %}
+      <button class="account-button" type="submit">Завершить остальные сеансы</button>
+    </form>
+  {% elif session_count == 1 %}
+    <p class="auth-intro">Других активных сеансов нет.</p>
+  {% endif %}
+  <a class="account-button secondary" href="{% url 'account_logout' %}">Выйти из аккаунта</a>
+</section>
+{% endblock %}

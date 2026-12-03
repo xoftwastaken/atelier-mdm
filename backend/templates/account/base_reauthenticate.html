@@ -1,0 +1,18 @@
+{% extends "allauth/layouts/manage.html" %}
+{% load allauth %}
+{% block head_title %}Подтверждение доступа · Atelier{% endblock %}
+{% block content %}
+<h1>Подтвердите доступ</h1>
+<p class="auth-intro">Для этого действия нужно ещё раз подтвердить, что аккаунт принадлежит вам.</p>
+<section class="security-panel" aria-label="Подтверждение личности">
+  {% block reauthenticate_content %}{% endblock %}
+  {% if reauthentication_alternatives %}
+    <h2>Другие способы подтверждения</h2>
+    <div class="security-actions">
+      {% for method in reauthentication_alternatives %}
+        {% element button href=method.url tags="secondary" %}{{ method.description }}{% endelement %}
+      {% endfor %}
+    </div>
+  {% endif %}
+</section>
+{% endblock %}
