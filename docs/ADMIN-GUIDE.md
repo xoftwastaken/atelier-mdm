@@ -1,13 +1,13 @@
 # Руководство администратора Atelier MDM
 
-Версия 0.3.1
+Версия 0.3.2
 
 ## Запуск локального стенда
 
 1. Установите Python 3 и Docker с Linux-контейнерами. Требуется Docker Compose 2.24.4 или новее. Для первой сборки нужен интернет.
-2. Скачайте `atelier-mdm-team.zip` и распакуйте в отдельную папку. [Релиз 0.3.1](https://github.com/xoftwastaken/atelier-mdm/releases/tag/v0.3.1)
+2. Скачайте `atelier-mdm-team.zip` и распакуйте в отдельную папку. [Актуальный релиз](https://github.com/xoftwastaken/atelier-mdm/releases/latest)
 3. На Windows дважды щёлкните `START-ATELIER.bat`. На Linux и macOS выполните `python3 infra/team_local.py --open` из папки проекта.
-4. Дождитесь сообщения `Atelier MDM is ready`. Проверьте [Workspace](http://localhost:8082/workspace) и [Mailpit](http://localhost:8026).
+4. Дождитесь сообщения `Atelier MDM is ready`. Workspace и Mailpit откроются в отдельных вкладках. По умолчанию используются порты 8082 и 8026. Если один из них занят, запускатор подберёт свободный. Фактические адреса появятся в консоли.
 
 ## Обслуживание
 
@@ -16,9 +16,9 @@
 | Проверить Workspace, API и демо-почту | `python3 infra/team_local.py check` |
 | Посмотреть журналы | `python3 infra/team_local.py logs` |
 | Остановить сервисы | `python3 infra/team_local.py stop` |
-| Запустить на других портах | `python3 infra/team_local.py start --port 8090 --mail-port 8027` |
+| Задать порты вручную | `python3 infra/team_local.py start --port 8090 --mail-port 8027 --open` |
 
-В PowerShell используйте `py -3` вместо `python3`. При смене портов передавайте выбранную пару также в команде проверки. Остановка сохраняет данные в томах Docker. При обновлении существующего стенда сохраните путь к папке установки, данные и файл `.env.team`: путь определяет имя проекта Docker и его томов.
+В PowerShell используйте `py -3` вместо `python3`. Команда `check` сама находит порты работающей копии. Остановка сохраняет данные в томах Docker. При обновлении существующего стенда сохраните путь к папке установки, данные и файл `.env.team`: путь определяет имя проекта Docker и его томов.
 
 ## Демо-аккаунты и приёмка
 

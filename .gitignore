@@ -1,6 +1,7 @@
 .env
 .env.*
 !.env.example
+.atelier-local-ports
 *.sqlite3
 *.sqlite3-*
 __pycache__/

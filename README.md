@@ -1,6 +1,8 @@
-# ATELIER · MDM — 0.3.1
+# ATELIER · MDM — 0.3.2
 
-Версия для сдачи курсового проекта. Скачайте [дистрибутив](https://github.com/xoftwastaken/atelier-mdm/releases/latest), запустите по [инструкции](#локальный-запуск-для-команды) и откройте [маршрут показа кафедре](docs/HANDOVER.md). В репозитории доступны [руководство пользователя](docs/USER-GUIDE.md) и [руководство администратора](docs/ADMIN-GUIDE.md). Версии Word приложены к релизу.
+Версия для сдачи курсового проекта. Скачайте [дистрибутив](https://github.com/xoftwastaken/atelier-mdm/releases/latest), запустите по [инструкции](#локальный-запуск-для-команды) и откройте [маршрут показа кафедре](docs/HANDOVER.md). В репозитории доступны [руководство пользователя](docs/USER-GUIDE.md) и [руководство администратора](docs/ADMIN-GUIDE.md). Версии Word входят в [комплект сдачи](https://github.com/xoftwastaken/atelier-mdm/releases/tag/v0.3.1).
+
+В 0.3.2 запускатор подбирает свободные порты и автоматически открывает Workspace и Mailpit.
 
 В 0.3.1 вошли исправления страниц безопасности аккаунта и проверок складской выдачи, экспорт складских остатков в CSV, а также автоматическое открытие Workspace после запуска на Windows.
 
@@ -59,15 +61,14 @@ cd atelier-mdm
 [Установка Docker Compose](https://docs.docker.com/compose/install/) ·
 [Python](https://www.python.org/downloads/)
 
-**Windows** — дважды нажмите `START-ATELIER.bat` в распакованной папке. Скрипт откроет Workspace в браузере после запуска и проверки сервисов.
-**Linux и macOS** — из корня проекта выполните `python3 infra/team_local.py`.
+**Windows** — дважды нажмите `START-ATELIER.bat` в распакованной папке. После проверки сервисов скрипт откроет Workspace и Mailpit в отдельных вкладках.
+**Linux и macOS** — из корня проекта выполните `python3 infra/team_local.py --open`.
 
-Дождитесь строки `Atelier MDM is ready`. Откройте
-[Рабочее пространство](http://localhost:8082/workspace). Для входа используйте
+Дождитесь строки `Atelier MDM is ready`. Обычно Workspace открывается на порту 8082, а Mailpit — на 8026. Если один из них занят, запускатор выберет свободный порт, выведет фактические адреса и сохранит их для этой папки. Для входа используйте
 `owner@atelier.test`, для показа роли согласующего — `reviewer@atelier.test`,
 для витрины — `visitor@atelier.test`. Пароль этих демо-аккаунтов создаётся
 при первом запуске и хранится в строке `DEMO_PASSWORD` файла `.env.team`.
-В локальной копии письма видны в [демо-почте](http://localhost:8026).
+В локальной копии письма видны в Mailpit по адресу из строки `Demo inbox`.
 Для проверки регистрации откройте письмо с кодом и введите его в той же
 вкладке, в которой начали регистрацию. Для одобрения заявки на организацию
 войдите в [панель платформы](http://localhost:8082/platform) под
@@ -84,9 +85,8 @@ cd atelier-mdm
   `python3 infra/team_local.py check`. Чтобы остановить копию, выполните
   `python3 infra/team_local.py stop`.
   Для диагностики выполните `python3 infra/team_local.py logs`. В PowerShell
-  используйте `py -3` вместо `python3`. Если порт занят, запустите
-  `py -3 infra/team_local.py start --port 8090 --mail-port 8027` или ту же команду через
-  `python3` и откройте адрес, который выведет программа.
+  используйте `py -3` вместо `python3`. Чтобы задать адреса вручную, запустите
+  `py -3 infra/team_local.py start --port 8090 --mail-port 8027 --open`.
 
 Каждая папка запускается под своим именем проекта Docker. Для совместных
 изменений создавайте отдельные ветки и открывайте pull request в `main`. Если

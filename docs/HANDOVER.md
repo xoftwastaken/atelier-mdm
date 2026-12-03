@@ -6,8 +6,8 @@
 
 1. Подготовьте Docker с Linux-контейнерами, Compose 2.24.4+ и Python 3. Для первой сборки нужны доступ к реестру образов и загрузка зависимостей.
 2. Распакуйте `atelier-mdm-team.zip` в отдельную папку. На Windows дважды щёлкните `START-ATELIER.bat`. На Linux и macOS выполните `python3 infra/team_local.py --open`.
-3. Дождитесь сообщения `Atelier MDM is ready`. Workspace открывается на [порту 8082](http://localhost:8082/workspace). Mailpit доступен на [порту 8026](http://localhost:8026). Войдите как `owner@atelier.test`, пароль хранится в `DEMO_PASSWORD` файла `.env.team`.
-4. Для проверки используйте `python3 infra/team_local.py check`, для диагностики — `python3 infra/team_local.py logs`, для остановки — `python3 infra/team_local.py stop`. На Windows вместо `python3` используйте `py -3`. После остановки данные остаются в томах Docker. При занятых портах передайте `--port 8090 --mail-port 8027` и используйте те же порты в команде проверки.
+3. Дождитесь сообщения `Atelier MDM is ready`. Workspace и Mailpit открываются в отдельных вкладках. Стандартные порты 8082 и 8026 заменяются свободными при конфликте, фактические адреса выводятся в консоль. Войдите как `owner@atelier.test`, пароль хранится в `DEMO_PASSWORD` файла `.env.team`.
+4. Для проверки используйте `python3 infra/team_local.py check`, для диагностики — `python3 infra/team_local.py logs`, для остановки — `python3 infra/team_local.py stop`. На Windows вместо `python3` используйте `py -3`. После остановки данные остаются в томах Docker. Если нужно задать порты вручную, передайте `--port 8090 --mail-port 8027` при запуске.
 
 Комплект рассчитан на показ и пилот с учебными данными на одном компьютере. Для сетевого доступа с рабочих мест кафедры настройте отдельное HTTPS-развёртывание по [инструкции администратора стенда](DEPLOYMENT.md).
 
