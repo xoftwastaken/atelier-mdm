@@ -1,6 +1,6 @@
 # ATELIER · MDM — 0.3.2
 
-Версия для сдачи курсового проекта. Скачайте [дистрибутив](https://github.com/xoftwastaken/atelier-mdm/releases/latest), запустите по [инструкции](#локальный-запуск-для-команды) и откройте [маршрут показа кафедре](docs/HANDOVER.md). В репозитории доступны [руководство пользователя](docs/USER-GUIDE.md) и [руководство администратора](docs/ADMIN-GUIDE.md). Версии Word входят в [комплект сдачи](https://github.com/xoftwastaken/atelier-mdm/releases/tag/v0.3.1).
+Версия для сдачи курсового проекта. Скачайте [дистрибутив](https://github.com/xoftwastaken/atelier-mdm/releases/latest), запустите по [инструкции](#локальный-запуск-для-команды) и откройте [маршрут показа кафедре](docs/HANDOVER.md). В репозитории доступны [руководство пользователя](docs/USER-GUIDE.md) и [руководство администратора](docs/ADMIN-GUIDE.md). Версии Word входят в [комплект сдачи](https://github.com/xoftwastaken/atelier-mdm/releases/tag/v0.3.2).
 
 В 0.3.2 запускатор подбирает свободные порты и автоматически открывает Workspace и Mailpit.
 
