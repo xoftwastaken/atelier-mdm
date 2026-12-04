@@ -55,9 +55,10 @@ git clone https://github.com/xoftwastaken/atelier-mdm.git
 cd atelier-mdm
 ```
 
-Для запуска нужны Python 3 и Docker Compose 2.24.4 или новее. На первой
-сборке нужен интернет для загрузки базовых образов и зависимостей.
+Для запуска нужны Python 3.8 или новее и Docker Compose 2.24.4 или новее.
+На первой сборке нужен интернет для загрузки базовых образов и зависимостей.
 [Docker Desktop для Windows](https://docs.docker.com/desktop/setup/install/windows-install/) ·
+[Docker Desktop для macOS](https://docs.docker.com/desktop/setup/install/mac-install/) ·
 [Установка Docker Compose](https://docs.docker.com/compose/install/) ·
 [Python](https://www.python.org/downloads/)
 
@@ -81,6 +82,11 @@ cd atelier-mdm
 - Правьте `frontend/src` для интерфейса или `backend/core` для серверной
   логики и снова запускайте тот же файл или команду. Docker пересоберёт
   изменившиеся образы, а данные останутся в локальных томах.
+- После успешного запуска этот же экземпляр можно поднять без интернета из
+  сохранённых образов. На Windows из терминала выполните
+  `START-ATELIER.bat --offline`, на macOS и Linux —
+  `python3 infra/team_local.py --open --offline`. Чтобы применить изменения
+  исходников, запустите обычную сборку.
 - Чтобы проверить, что Workspace, API каталога и демо-почта отвечают, выполните
   `python3 infra/team_local.py check`. Чтобы остановить копию, выполните
   `python3 infra/team_local.py stop`.
@@ -93,6 +99,9 @@ cd atelier-mdm
 у вас есть доступ только на чтение, начните с форка репозитория. Если исходники
 пришли в ZIP, для правок в своей копии достаточно редактора кода. Файлы `.env`
 и `.env.team` содержат локальные секреты и игнорируются Git.
+При обновлении сохраняйте `.env.team` вместе с Docker-томами. Если файл был
+создан заново, локальный запуск согласует пароль PostgreSQL с новым файлом,
+сохраняя базу. Для существующих демо-аккаунтов действует их прежний пароль.
 
 ## Ручной запуск — Windows / Ubuntu, только локально
 

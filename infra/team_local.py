@@ -20,6 +20,33 @@ SEED = (
     "from django.core.management import call_command; from core.models import Organization\n"
     "if not Organization.objects.exists(): call_command('seed_demo', presentation_code='SHOW-001', role_accounts=True)"
 )
+DATABASE_STARTUP_CHECK = r'''
+set -eu
+export LC_ALL=C PGCONNECT_TIMEOUT=5 PGPASSWORD="$POSTGRES_PASSWORD"
+test -n "$POSTGRES_PASSWORD"
+
+check_login() {
+    psql -XwAt -h db -U "$POSTGRES_USER" -d "$POSTGRES_DB" -c 'SELECT 1' >/dev/null
+}
+
+if error=$(check_login 2>&1); then
+    exit 0
+fi
+case "$error" in
+    *'password authentication failed'*) ;;
+    *) printf '%s\n' "$error" >&2; exit 1 ;;
+esac
+
+# The named volume can retain a password from an earlier .env.team.
+# Use the local socket and psql's password prompt to keep the secret out of SQL and arguments.
+printf '%s\n' 'Synchronizing the local PostgreSQL role password with .env.team.'
+if ! output=$(printf '%s\n%s\n' "$POSTGRES_PASSWORD" "$POSTGRES_PASSWORD" |
+    psql -X -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d "$POSTGRES_DB" -c '\password' 2>&1); then
+    printf '%s\n' "$output" >&2
+    exit 1
+fi
+check_login
+'''
 
 
 def usable_port(port):
@@ -71,7 +98,7 @@ def choose_ports(requested, preferred, running):
     return tuple(chosen)
 
 
-def wait_for_services(url, mail_url, timeout=60):
+def wait_for_services(url, mail_url, timeout=180):
     opener = build_opener(ProxyHandler({}))
     deadline = time.monotonic() + timeout
     checks = {
@@ -92,17 +119,39 @@ def wait_for_services(url, mail_url, timeout=60):
             raise RuntimeError(f"{service} did not respond at {endpoint}. Run the logs command.")
 
 
+def wait_for_docker(environment):
+    deadline = time.monotonic() + 60
+    while True:
+        try:
+            engine = subprocess.run(
+                ["docker", "info", "--format", "{{.OSType}}"],
+                cwd=ROOT, env=environment, capture_output=True, text=True, timeout=10,
+            )
+        except subprocess.TimeoutExpired:
+            engine = None
+        if engine is not None and engine.returncode == 0:
+            if engine.stdout.strip() == "linux":
+                return
+            raise RuntimeError("Switch Docker Desktop to Linux containers and retry.")
+        if time.monotonic() >= deadline:
+            raise RuntimeError("Docker did not become ready. Start Docker Desktop and check its status.")
+        time.sleep(2)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("action", nargs="?", choices=("start", "stop", "check", "logs"), default="start")
     parser.add_argument("--port", type=int)
     parser.add_argument("--mail-port", type=int)
     parser.add_argument("--open", action="store_true", help="Open Workspace and Mailpit after startup.")
+    parser.add_argument("--offline", action="store_true", help="Start using images already on this computer.")
     args = parser.parse_args()
     requested = (args.port, args.mail_port)
     specified = [port for port in requested if port is not None]
     if any(not usable_port(port) for port in specified) or len(set(specified)) != len(specified):
         parser.error("Choose different site and mail ports between 1024 and 65535.")
+    if args.offline and args.action != "start":
+        parser.error("--offline is available for start only.")
     if args.action == "start" and not ENV_FILE.exists():
         create_env(ENV_FILE)
     if not ENV_FILE.exists():
@@ -124,6 +173,7 @@ def main():
         CADDY_CONFIG="./infra/Caddyfile.dev",
         REQUIRE_MFA="0",
         AV_REQUIRED="0",
+        COMPOSE_PROFILES="",
     )
     compose_command = [
         "docker", "compose", "-p", PROJECT, "--env-file", str(ENV_FILE),
@@ -145,12 +195,9 @@ def main():
 
     try:
         if args.action == "start":
-            engine = subprocess.run(
-                ["docker", "info", "--format", "{{.OSType}}"],
-                capture_output=True, text=True, timeout=20,
-            )
-            if engine.returncode or engine.stdout.strip() != "linux":
-                raise RuntimeError("Start Docker with Linux containers, then retry.")
+            print("Checking Docker and Compose...", flush=True)
+            wait_for_docker(environment)
+            compose("config", "--quiet", timeout=20)
         if args.action in {"start", "check"}:
             running = (published_port("gateway", "80"), published_port("mailpit", "8025"))
             if args.action == "start":
@@ -171,28 +218,48 @@ def main():
             wait_for_services(url, mail_url, timeout=8)
             print(f"Workspace, catalog and demo inbox are responding: {url}/workspace · {mail_url}")
         elif args.action == "logs":
-            compose("logs", "--tail", "80", "backend", "frontend", "gateway", "mailpit")
+            compose("logs", "--tail", "80", "db", "storage", "backend", "frontend", "gateway", "mailpit")
         else:
-            try:
-                compose("build", "storage", "storage-init")
-            except subprocess.CalledProcessError:
-                print("Storage image build failed. Retrying once.", flush=True)
-                time.sleep(2)
-                compose("build", "storage", "storage-init")
-            compose("build", "backend", "frontend")
-            compose("up", "-d", "--wait", "--wait-timeout", "120", "db", "redis", "storage", "mailpit")
-            compose("run", "--rm", "--no-deps", "storage-init", timeout=180)
-            compose("run", "--rm", "--no-deps", "migrate", timeout=180)
-            compose("run", "--rm", "--no-deps", "backend", "python", "manage.py", "shell", "-c", SEED, timeout=180)
-            compose("up", "-d", "--no-deps", "backend", "frontend", "worker", "beat", "gateway")
+            up = ("up", "-d", "--no-build")
+            run = ("run", "--rm", "--no-deps", "-T")
+            if args.offline:
+                images = subprocess.check_output(
+                    [*compose_command, "config", "--images", "db", "redis", "storage", "storage-init",
+                     "mailpit", "backend", "frontend", "gateway"], cwd=ROOT, env=environment, text=True,
+                ).split()
+                missing = [image for image in images if subprocess.run(
+                    ["docker", "image", "inspect", image], cwd=ROOT, env=environment,
+                    stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                ).returncode]
+                if missing:
+                    raise RuntimeError(f"Offline startup needs these local images: {', '.join(missing)}. Run start online first.")
+                up += ("--pull", "never")
+                run += ("--pull", "never")
+            else:
+                try:
+                    compose("build", "storage", "storage-init", "backend", "frontend")
+                except subprocess.CalledProcessError:
+                    print("Image build failed. Retrying once.", flush=True)
+                    time.sleep(2)
+                    compose("build", "storage", "storage-init", "backend", "frontend")
+            compose(*up, "--wait", "--wait-timeout", "180", "db", "redis", "storage", "mailpit")
+            compose("exec", "-T", "db", "sh", "-ec", DATABASE_STARTUP_CHECK, timeout=30)
+            compose(*run, "storage-init", timeout=180)
+            compose(*run, "migrate", timeout=180)
+            compose(*run, "backend", "python", "manage.py", "shell", "-c", SEED, timeout=180)
+            compose(*up, "--no-deps", "backend", "frontend", "worker", "beat", "gateway")
             wait_for_services(url, mail_url)
             PORT_FILE.write_text(f"{port} {mail_port}\n", encoding="ascii")
             print(f"Atelier MDM is ready: {url}/workspace")
-            print("Demo login: owner@atelier.test. Password: DEMO_PASSWORD in .env.team.")
+            print("Demo login: owner@atelier.test. On a fresh database, use DEMO_PASSWORD from .env.team.")
             print(f"Demo inbox: {mail_url}")
             if args.open:
                 for address in (f"{url}/workspace", mail_url):
-                    if not webbrowser.open_new_tab(address):
+                    try:
+                        opened = webbrowser.open_new_tab(address)
+                    except (OSError, webbrowser.Error):
+                        opened = False
+                    if not opened:
                         print(f"Open in your browser: {address}")
     except FileNotFoundError:
         parser.exit(1, "Docker is unavailable. Install or start Docker and retry.\n")
