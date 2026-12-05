@@ -43,7 +43,7 @@ Atelier MDM — система управления мастер-данными 
 ## Документация
 
 - [Руководство пользователя](docs/USER-GUIDE.md) и [руководство администратора](docs/ADMIN-GUIDE.md).
-- [Ведомость документов](docs/DOCUMENTATION.md) и [комплект сдачи с файлами Word](https://github.com/xoftwastaken/atelier-mdm/releases/download/v0.3.4/atelier-mdm-0.3.4-pilot-docs.zip).
+- [Ведомость эксплуатационных документов](docs/DOCUMENTATION.md).
 - [Описание архитектуры](docs/ARCHITECTURE.md) и [справочник API](docs/API.md).
 
 ## Разработка
